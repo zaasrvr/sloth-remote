@@ -48,6 +48,7 @@ class _DesktopHomePageState extends State<DesktopHomePage>
   var watchIsInputMonitoring = false;
   var watchIsCanRecordAudio = false;
   Timer? _updateTimer;
+  String _supportRequest = '';
   bool isCardClosed = false;
 
   final RxBool _editHover = false.obs;
@@ -90,6 +91,7 @@ class _DesktopHomePageState extends State<DesktopHomePage>
         child: loadLogo(),
       ),
       buildTip(context),
+      if (_supportRequest.isNotEmpty) buildSupportRequest(context),
       if (!isOutgoingOnly) buildIDBoard(context),
       if (!isOutgoingOnly) buildPasswordBoard(context),
       FutureBuilder<Widget>(
@@ -427,6 +429,26 @@ class _DesktopHomePageState extends State<DesktopHomePage>
     );
   }
 
+  // Tells the person that opening the app asked for support, and what was sent.
+  Widget buildSupportRequest(BuildContext context) {
+    final failed = _supportRequest == 'failed';
+    final text = failed
+        ? "Your support request couldn't be sent. Please tell your support person the ID below."
+        : _supportRequest == 'sent'
+            ? 'Support request sent. Your support person can see your ID and computer name.'
+            : 'Sending a support request with your ID and computer name...';
+    return Container(
+      width: double.infinity,
+      margin: const EdgeInsets.only(left: 20.0, right: 16, top: 8, bottom: 8),
+      padding: const EdgeInsets.all(8),
+      decoration: BoxDecoration(
+        color: (failed ? Colors.orange : Colors.green).withOpacity(0.15),
+        borderRadius: BorderRadius.circular(6),
+      ),
+      child: Text(text, style: Theme.of(context).textTheme.bodySmall),
+    );
+  }
+
   Widget buildHelpCards(String updateUrl) {
     if (isWindows &&
         !bind.isDisableInstallation() &&
@@ -722,6 +744,11 @@ class _DesktopHomePageState extends State<DesktopHomePage>
       if (systemError != error) {
         systemError = error;
         setState(() {});
+      }
+      final request = bind.mainGetCommonSync(key: 'support-request-status');
+      if (_supportRequest != request) {
+        _supportRequest = request;
+        if (mounted) setState(() {});
       }
       final v = await mainGetBoolOption(kOptionStopService);
       if (v != svcStopped.value) {
