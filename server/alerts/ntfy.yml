@@ -1,0 +1,9 @@
+listen-http: ":80"
+behind-proxy: true
+cache-file: "/var/lib/ntfy/cache.db"
+cache-duration: "72h"
+auth-file: "/var/lib/ntfy/auth.db"
+auth-default-access: "deny-all"
+web-root: "disable"
+# iPhones only: ntfy.sh passes on a "new message" signal, without the message itself.
+upstream-base-url: "https://ntfy.sh"

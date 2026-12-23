@@ -1,0 +1,33 @@
+{$SUPPORT_HOST} {
+	header {
+		X-Robots-Tag noindex
+		X-Content-Type-Options nosniff
+		Referrer-Policy no-referrer
+		Strict-Transport-Security "max-age=31536000"
+		Content-Security-Policy "default-src 'none'; style-src 'unsafe-inline'; img-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"
+	}
+	handle /support/request {
+		reverse_proxy requests:8000
+	}
+	# The list of requests is private: only these addresses may open it.
+	handle /requests {
+		@others not remote_ip {$OWNER_IPS}
+		respond @others 403
+		reverse_proxy requests:8000
+	}
+	handle /download {
+		root * /srv
+		rewrite * /app.exe
+		header Content-Disposition "attachment; filename=\"{$APP_FILENAME}\""
+		header Cache-Control no-cache
+		file_server
+	}
+	handle {
+		root * /srv
+		file_server
+	}
+}
+
+{$ALERTS_HOST} {
+	reverse_proxy ntfy:80
+}

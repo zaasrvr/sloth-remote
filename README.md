@@ -1,8 +1,25 @@
 # Sloth Remote
 
-A renamed build of [RustDesk](https://github.com/rustdesk/rustdesk) 1.5.5 for private remote support. It is not made or endorsed by the RustDesk team. Changed from December 2026: the app name, icon, file details and build workflow. Like RustDesk, it is licensed under the [AGPL-3.0](LICENCE).
+A signed Windows app for private remote support, built from [RustDesk](https://github.com/rustdesk/rustdesk) 1.5.5. The person who needs help opens one file; you get a phone alert with their ID and connect through your own server.
 
-The Windows app is built by `.github/workflows/sloth-windows.yml`. RustDesk's original README follows.
+It is not made or endorsed by the RustDesk team. Like RustDesk, it is licensed under the [AGPL-3.0](LICENCE).
+
+**What is different from RustDesk** (changed from December 2026)
+
+- Its own name, icon and file details.
+- When the portable app opens, it sends a support request with the PC's ID and computer name to the server in its file name, and says so on screen.
+- No install banner in the portable app.
+- A Windows-only build that signs the app with Azure Artifact Signing.
+
+**Guides**
+
+- [How it works, building and signing](docs/SLOTH-REMOTE.md)
+- [Setting up a server](server/README.md): RustDesk server, download page and phone alerts
+- [Security](docs/SLOTH-REMOTE.md#security)
+
+This repository does not offer a ready-made app: a copy has to be pointed at a server of your own.
+
+RustDesk's original README follows.
 
 ---
 

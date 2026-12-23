@@ -1,0 +1,63 @@
+# RustDesk server, download page and support alerts. Settings come from .env (see .env.example).
+name: sloth-remote
+x-common: &common
+  security_opt: ["no-new-privileges:true"]
+  restart: unless-stopped
+  logging:
+    driver: json-file
+    options: {max-size: "10m", max-file: "3"}
+services:
+  hbbs:
+    <<: *common
+    image: rustdesk/rustdesk-server:1.1.16
+    command: hbbs -r ${SUPPORT_HOST:?}:21117 -k _
+    network_mode: host
+    volumes: ["rustdesk_data:/root"]
+  hbbr:
+    <<: *common
+    image: rustdesk/rustdesk-server:1.1.16
+    command: hbbr -k _
+    network_mode: host
+    volumes: ["rustdesk_data:/root"]
+    depends_on: [hbbs]
+  requests:
+    <<: *common
+    image: python:3.13-alpine
+    command: python -u /app/server.py
+    user: "1000:1000"
+    read_only: true
+    cap_drop: [ALL]
+    mem_limit: 256m
+    pids_limit: 200
+    environment:
+      NTFY_URL: http://ntfy
+      NTFY_TOPIC: ${NTFY_TOPIC:?}
+      ALERTS_URL: https://${ALERTS_HOST:?}
+      TZ_NAME: ${TZ_NAME:-UTC}
+    volumes: ["./alerts/server.py:/app/server.py:ro", "./data:/data"]
+    depends_on: [ntfy]
+  ntfy:
+    <<: *common
+    image: binwiederhier/ntfy:v2
+    command: serve --config /etc/ntfy/server.yml
+    mem_limit: 256m
+    pids_limit: 200
+    environment:
+      NTFY_BASE_URL: https://${ALERTS_HOST:?}
+      # Only this one hard-to-guess topic can be used.
+      NTFY_AUTH_ACCESS: "everyone:${NTFY_TOPIC:?}:rw"
+    volumes: ["./alerts/ntfy.yml:/etc/ntfy/server.yml:ro", "ntfy_data:/var/lib/ntfy"]
+  web:
+    <<: *common
+    image: caddy:2
+    ports: ["80:80", "443:443"]
+    environment:
+      SUPPORT_HOST: ${SUPPORT_HOST:?}
+      ALERTS_HOST: ${ALERTS_HOST:?}
+      OWNER_IPS: ${OWNER_IPS:?}
+      APP_FILENAME: ${APP_FILENAME:?}
+    volumes: ["./Caddyfile:/etc/caddy/Caddyfile:ro", "./site:/srv:ro", "caddy_data:/data"]
+volumes:
+  rustdesk_data:
+  ntfy_data:
+  caddy_data:

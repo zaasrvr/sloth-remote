@@ -4,6 +4,8 @@ name: Build Sloth Remote for Windows
 on:
   push:
     branches: [sloth-remote]
+    # Documentation and server files are not part of the Windows app.
+    paths-ignore: ["**.md", "server/**"]
   workflow_dispatch:
 
 permissions:
