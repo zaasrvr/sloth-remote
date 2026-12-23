@@ -38,6 +38,14 @@ jobs:
   windows:
     needs: [bridge, topmost-window]
     runs-on: windows-2022
+    permissions:
+      contents: read
+      id-token: write # a short-lived identity for the Azure sign-in
+    env:
+      SIGN: ${{ secrets.AZURE_CLIENT_ID != '' && secrets.AZURE_TENANT_ID != '' }}
+      SIGNING_ENDPOINT: ${{ secrets.SIGNING_ENDPOINT }}
+      SIGNING_ACCOUNT: ${{ secrets.SIGNING_ACCOUNT }}
+      SIGNING_PROFILE: ${{ secrets.SIGNING_PROFILE }}
     steps:
       - name: Checkout source code
         uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
@@ -219,11 +227,38 @@ jobs:
           name: topmostwindow-artifacts-x64
           path: "./rustdesk"
 
+      - name: Name the app file
+        shell: bash
+        # The app expects its own file to be <app name>.exe.
+        run: mv ./rustdesk/rustdesk.exe ./rustdesk/SlothRemote.exe
+
+      - name: Sign in to Azure
+        if: env.SIGN == 'true'
+        uses: azure/login@a641126d1b8aa4d1fa005f4f92df94a3a4c4c906 # v3.1.0
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          allow-no-subscriptions: true
+
+      # Fetches the signing token now, while the sign-in is fresh. Prints only its expiry.
+      - name: Check the sign-in works for signing
+        if: env.SIGN == 'true'
+        run: az account get-access-token --scope https://codesigning.azure.net/.default --query expiresOn --output tsv
+
+      - name: Sign the files inside the app
+        if: env.SIGN == 'true'
+        shell: pwsh
+        run: |
+          # Drivers and files that already carry a valid signature keep theirs.
+          $files = @(Get-ChildItem ./rustdesk -Recurse -File |
+            Where-Object { $_.Extension -in '.exe', '.dll' -and $_.FullName -notmatch 'RustDeskPrinterDriver|usbmmidd_v2' } |
+            Where-Object { (Get-AuthenticodeSignature -LiteralPath $_.FullName).Status -ne 'Valid' } |
+            ForEach-Object FullName)
+          ./.github/windows-signing/sign.ps1 -Path $files
+
       - name: Pack into one portable file
         shell: bash
         run: |
-          # The app expects its own file to be <app name>.exe.
-          mv ./rustdesk/rustdesk.exe ./rustdesk/SlothRemote.exe
           sed -i '/dpiAware/d' res/manifest.xml
           pushd ./libs/portable
           pip3 install -r requirements.txt
@@ -231,7 +266,17 @@ jobs:
           popd
           mkdir -p ./out
           mv ./target/release/rustdesk-portable-packer.exe ./out/sloth-remote.exe
+
+      - name: Sign the finished app
+        if: env.SIGN == 'true'
+        shell: pwsh
+        run: ./.github/windows-signing/sign.ps1 -Path ./out/sloth-remote.exe
+
+      - name: Print the checksum
+        shell: bash
+        run: |
           sha256sum ./out/sloth-remote.exe
+          echo "Signed: $SIGN" | tee -a "$GITHUB_STEP_SUMMARY"
 
       - name: Upload the app
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1

@@ -1,0 +1,41 @@
+name: Check code signing
+
+# Signs a throwaway program to prove the Azure setup works, without a full build.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  check:
+    runs-on: windows-2022
+    timeout-minutes: 10
+    env:
+      SIGNING_ENDPOINT: ${{ secrets.SIGNING_ENDPOINT }}
+      SIGNING_ACCOUNT: ${{ secrets.SIGNING_ACCOUNT }}
+      SIGNING_PROFILE: ${{ secrets.SIGNING_PROFILE }}
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
+        with:
+          persist-credentials: false
+          sparse-checkout: .github
+
+      - name: Sign in to Azure
+        uses: azure/login@a641126d1b8aa4d1fa005f4f92df94a3a4c4c906 # v3.1.0
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          allow-no-subscriptions: true
+
+      # Fetches the signing token now, while the sign-in is fresh. Prints only its expiry.
+      - name: Check the sign-in works for signing
+        run: az account get-access-token --scope https://codesigning.azure.net/.default --query expiresOn --output tsv
+
+      - name: Sign a throwaway program
+        shell: powershell
+        run: |
+          Add-Type -TypeDefinition 'class P { static void Main() {} }' -OutputAssembly "$PWD\signing-check.exe" -OutputType ConsoleApplication
+          pwsh -NoProfile -File ./.github/windows-signing/sign.ps1 -Path ./signing-check.exe
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
