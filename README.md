@@ -1,3 +1,11 @@
+# Sloth Remote
+
+A renamed build of [RustDesk](https://github.com/rustdesk/rustdesk) 1.5.5 for private remote support. It is not made or endorsed by the RustDesk team. Changed from December 2026: the app name, icon, file details and build workflow. Like RustDesk, it is licensed under the [AGPL-3.0](LICENCE).
+
+The Windows app is built by `.github/workflows/sloth-windows.yml`. RustDesk's original README follows.
+
+---
+
 <p align="center">
   <img src="res/logo-header.svg" alt="RustDesk - Your remote desktop"><br>
   <a href="#raw-steps-to-build">Build</a> •
